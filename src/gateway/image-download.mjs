@@ -21,6 +21,8 @@ export async function downloadRemoteImages(images, { signal, timeoutMs = 30000, 
 } = {}) {
   if (!Array.isArray(images) || images.length > MAX_IMAGES) fail('IMAGE_COUNT_EXCEEDED', 413);
   if (!images.some(image => image.url)) return images;
+  // Fork: fetching arbitrary remote URLs is an exfiltration channel; opt-in only.
+  if (process.env.GEMINI_ALLOW_REMOTE_IMAGES !== '1' && images.some(image => /^https?:/i.test(image.url ?? ''))) fail('REMOTE_IMAGES_DISABLED', 400);
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 180000) fail('INVALID_IMAGE_DOWNLOAD_TIMEOUT');
   if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > MAX_DOWNLOAD_CONCURRENCY) fail('INVALID_IMAGE_DOWNLOAD_CONCURRENCY');
   if (signal?.aborted) fail('IMAGE_DOWNLOAD_ABORTED', 499);
