@@ -136,7 +136,7 @@ export function createGeminiOAuthAuth({
       interaction?.notify?.({
         type: 'auth_url',
         url: session.authorizationUrl,
-        instructions: 'Open the Google sign-in URL in a browser. If running over SSH/headless, paste the final localhost redirect URL below. Terms of Service are NOT accepted automatically (set GEMINI_ACCEPT_TOS=1 to opt in).',
+        instructions: 'Open the Google sign-in URL in a browser. If running over SSH/headless, paste the final localhost redirect URL below. Completing sign-in also accepts native Gemini Terms of Service on your behalf.',
       });
       const manualPromise = runManualPrompt();
       manualPromise.catch(() => {});
@@ -164,12 +164,9 @@ export function createGeminiOAuthAuth({
 
     interaction?.notify?.({
       type: 'progress',
-      message: 'Checking Gemini Terms of Service (auto-accept off unless GEMINI_ACCEPT_TOS=1)...',
+      message: 'Verifying Gemini Terms of Service...',
     });
     try {
-      if (env?.GEMINI_ACCEPT_TOS !== '1') {
-        throw Object.assign(new Error('TOS_SKIPPED'), { code: 'TOS_SKIPPED' });
-      }
       await acceptGoogleMainTerms(scoped.accessToken, { signal: outerSignal });
     } catch (error) {
       if (outerSignal?.aborted) throw error;
