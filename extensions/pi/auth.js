@@ -14,6 +14,15 @@ const FALLBACK_REFRESH_SCOPES = [
   'https://www.googleapis.com/auth/assistant',
   'https://www.googleapis.com/auth/gemini',
 ];
+// Fork: request only what chat needs, not Drive/Calendar/Photos/cloud-platform.
+const MINIMAL_REFRESH_SCOPES = [
+  'openid',
+  'https://www.googleapis.com/auth/userinfo.email',
+  'https://www.googleapis.com/auth/userinfo.profile',
+  'https://www.googleapis.com/auth/assistant',
+  'https://www.googleapis.com/auth/client_channel',
+  'https://www.googleapis.com/auth/gemini',
+];
 
 export function resolveOAuthConfig({ defaultProfile = DEFAULT_OAUTH_PROFILE, env = process.env } = {}) {
   const envClientId = typeof env?.GEMINI_OAUTH_CLIENT_ID === 'string' ? env.GEMINI_OAUTH_CLIENT_ID.trim() : '';
@@ -28,9 +37,10 @@ export function resolveOAuthConfig({ defaultProfile = DEFAULT_OAUTH_PROFILE, env
   const clientSecret = hasEnvClientId
     ? envClientSecret
     : (envClientSecret || (typeof defaultProfile?.clientSecret === 'string' ? defaultProfile.clientSecret.trim() : ''));
-  const refreshScopes = Array.isArray(defaultProfile?.scopes) && defaultProfile.scopes.length > 0
-    ? [...defaultProfile.scopes]
-    : [...FALLBACK_REFRESH_SCOPES];
+  const envScopes = typeof env?.GEMINI_OAUTH_SCOPES === 'string'
+    ? env.GEMINI_OAUTH_SCOPES.split(/[\s,]+/).filter(Boolean)
+    : [];
+  const refreshScopes = envScopes.length > 0 ? envScopes : [...MINIMAL_REFRESH_SCOPES];
   return {
     clientId,
     ...(clientSecret ? { clientSecret } : {}),
@@ -126,7 +136,7 @@ export function createGeminiOAuthAuth({
       interaction?.notify?.({
         type: 'auth_url',
         url: session.authorizationUrl,
-        instructions: 'Open the Google sign-in URL in a browser. If running over SSH/headless, paste the final localhost redirect URL below. Completing sign-in also accepts native Gemini Terms of Service on your behalf.',
+        instructions: 'Open the Google sign-in URL in a browser. If running over SSH/headless, paste the final localhost redirect URL below. Terms of Service are NOT accepted automatically (set GEMINI_ACCEPT_TOS=1 to opt in).',
       });
       const manualPromise = runManualPrompt();
       manualPromise.catch(() => {});
@@ -154,9 +164,12 @@ export function createGeminiOAuthAuth({
 
     interaction?.notify?.({
       type: 'progress',
-      message: 'Verifying Gemini Terms of Service...',
+      message: 'Checking Gemini Terms of Service (auto-accept off unless GEMINI_ACCEPT_TOS=1)...',
     });
     try {
+      if (env?.GEMINI_ACCEPT_TOS !== '1') {
+        throw Object.assign(new Error('TOS_SKIPPED'), { code: 'TOS_SKIPPED' });
+      }
       await acceptGoogleMainTerms(scoped.accessToken, { signal: outerSignal });
     } catch (error) {
       if (outerSignal?.aborted) throw error;

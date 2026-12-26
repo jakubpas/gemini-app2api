@@ -55,7 +55,7 @@ export function resolvePiPrefixCache(env = process.env) {
 }
 
 export function resolveAutoDeleteConversations(env = process.env) {
-  return parseOptOutBooleanEnv(env?.GEMINI_AUTO_DELETE_CONVERSATIONS);
+  return parseOptInBooleanEnv(env?.GEMINI_AUTO_DELETE_CONVERSATIONS);
 }
 
 const livePiClearHandlers = new Set();
