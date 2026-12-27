@@ -137,6 +137,14 @@ export function createToolCodec() {
   };
 }
 
+export const THINKING_VARIANTS = Object.freeze(['off', 'low', 'medium', 'high']);
+const VARIANT_RE = new RegExp(`^(.+)-(${THINKING_VARIANTS.join('|')})$`);
+export function splitThinkingVariant(id) {
+  const m = typeof id === 'string' ? VARIANT_RE.exec(id) : null;
+  return m ? { baseId: m[1], level: m[2] } : { baseId: id, level: null };
+}
+export const baseModelId = (id) => splitThinkingVariant(id).baseId;
+
 export function resolveThinkingLevel(options = {}, { simple = false } = {}) {
   if (!simple && options?.thinking_level !== undefined) {
     if (isSynchronousThinkingLevel(options.thinking_level)) {
@@ -555,11 +563,14 @@ export async function buildChatPayload(
     };
   }
 
+  const variant = splitThinkingVariant(model.id);
   let payload = {
-    model: model.id,
+    model: variant.baseId,
     messages,
     stream: true,
-    thinking_level: resolveThinkingLevel(options, { simple }),
+    thinking_level: variant.level
+      ? resolveThinkingLevel({ reasoning: variant.level }, { simple })
+      : resolveThinkingLevel(options, { simple }),
     ...(tools.length > 0 ? { tools } : {}),
     ...(toolChoice !== undefined ? { tool_choice: toolChoice } : {}),
   };

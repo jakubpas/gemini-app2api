@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createGeminiOAuthAuth } from './auth.js';
 import { createGeminiStreamHandler, resolvePiPrefixCache, resolvePiStreamThoughts } from './stream.js';
+import { THINKING_VARIANTS, baseModelId } from './transcript.js';
 import { FREE_TIER_MODELS, MODEL_SPECS } from '../../src/openai-contract.mjs';
 import { fetchGoogleUsageInfo as defaultFetchGoogleUsageInfo } from '../../src/gateway/quota-transport.mjs';
 import { fetchGoogleHistory as dfltHistoryRead, fetchGoogleSubscription as defaultFetchGoogleSubscription } from '../../src/gateway/subscription-transport.mjs';
@@ -35,25 +36,22 @@ export function filterGeminiModels(models, credential) {
   if (tier === 'free') {
     // With no saved choice Pi starts on the first listed model, so list ours in FREE_TIER_MODELS
     // order (default first). Other providers keep their positions.
-    const own = FREE_TIER_MODELS.flatMap((id) => models.filter((m) => m.provider === PROVIDER_ID && m.id === id));
+    const own = FREE_TIER_MODELS.flatMap((id) => models.filter((m) => m.provider === PROVIDER_ID && baseModelId(m.id) === id));
     return models
-      .filter((m) => m.provider !== PROVIDER_ID || FREE_TIER_MODELS.includes(m.id))
+      .filter((m) => m.provider !== PROVIDER_ID || FREE_TIER_MODELS.includes(baseModelId(m.id)))
       .map((m) => (m.provider === PROVIDER_ID ? own.shift() : m));
   }
-  return models.filter((m) => m.provider !== PROVIDER_ID || !isModelExcludedForTier(m.id, tier));
+  return models.filter((m) => m.provider !== PROVIDER_ID || !isModelExcludedForTier(baseModelId(m.id), tier));
 }
 
-const PI_THINKING_LEVEL_MAP = Object.freeze({
-  minimal: 'minimal',
-  low: 'low',
-  medium: 'medium',
-  high: 'high',
-  xhigh: 'xhigh',
-});
-
+// Local patch: each reasoning model is listed once per thinking level (e.g. gemini-helium-low) so the
+// level is picked in /model; see splitThinkingVariant in transcript.js.
 export const MODELS = Object.freeze(
-  Object.entries(MODEL_SPECS).map(([id, spec]) => ({
-    id,
+  Object.entries(MODEL_SPECS).flatMap(([baseId, spec]) => (spec.reasoning
+    ? THINKING_VARIANTS.map((level) => ({ ...spec, baseId, id: `${baseId}-${level}`, name: `${spec.name} (${level})`, reasoning: false }))
+    : [{ ...spec, baseId, id: baseId }])).map((spec) => ({
+    id: spec.id,
+    baseId: spec.baseId,
     name: spec.name,
     api: API_ID,
     provider: PROVIDER_ID,
@@ -63,7 +61,6 @@ export const MODELS = Object.freeze(
     maxTokens: spec.maxTokens,
     input: ['text', 'image'],
     reasoning: spec.reasoning,
-    ...(spec.reasoning ? { thinkingLevelMap: { ...PI_THINKING_LEVEL_MAP } } : {}),
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   })),
 );

@@ -15,7 +15,7 @@ import {
 import { deleteNativeConversation as defaultDeleteNativeConversation } from '../../src/gateway/native-conversation-cleanup.mjs';
 import { createConversationAutoCleanup } from '../../src/gateway/conversation-auto-cleanup.mjs';
 import { CANONICAL_PROMPT_CHARS, normalizeChatRequest } from '../../src/openai-contract.mjs';
-import { buildChatPayload as defaultBuildChatPayload } from './transcript.js';
+import { baseModelId, buildChatPayload as defaultBuildChatPayload } from './transcript.js';
 import { estimateUsage as defaultEstimateUsage, measurePromptImagePayload } from '../../src/openai-usage.mjs';
 import {
   defaultCreateAssistantMessageEventStream,
@@ -296,7 +296,7 @@ export function createGeminiStreamHandler({
         const provider = new NativeDirectProvider(dispatchAuth.authManager, {
           openTurn,
           blobCache: sharedBlobCache,
-          modelAlias: model.id,
+          modelAlias: baseModelId(model.id),
           allowAutoModel: true,
         });
 
@@ -534,7 +534,7 @@ export function createGeminiStreamHandler({
               turnError?.code !== 'NATIVE_TURN_ABORTED' &&
               turnError?.code !== 'REQUEST_CANCELLED'
             ) {
-              const kind = automaticRecoveryKind(turnError, model.id, { allowAutoModel: true });
+              const kind = automaticRecoveryKind(turnError, baseModelId(model.id), { allowAutoModel: true });
               const maxRetries = kind === 'tool_protocol' || kind === 'structured_output' ? 2 : 1;
               if (ALLOWED_RECOVERY_KINDS.has(kind) && attempts < maxRetries) {
                 attempts++;
