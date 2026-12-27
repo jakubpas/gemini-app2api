@@ -46,10 +46,16 @@ export function filterGeminiModels(models, credential) {
 
 // Local patch: each reasoning model is listed once per thinking level (e.g. gemini-helium-low) so the
 // level is picked in /model; see splitThinkingVariant in transcript.js.
+const LEVEL_HINTS = Object.freeze({
+  off: 'instant, no reasoning: quick lookups, rewrites',
+  low: 'light reasoning: small edits, simple questions',
+  medium: 'balanced: everyday coding and explanations',
+  high: 'deepest reasoning: debugging, planning, refactors',
+});
 export const MODELS = Object.freeze(
   Object.entries(MODEL_SPECS).flatMap(([baseId, spec]) => (spec.reasoning
-    ? THINKING_VARIANTS.map((level) => ({ ...spec, baseId, id: `${baseId}-${level}`, name: `${spec.name} (${level})`, reasoning: false }))
-    : [{ ...spec, baseId, id: baseId }])).map((spec) => ({
+    ? THINKING_VARIANTS.map((level) => ({ ...spec, baseId, id: `${baseId}-${level}`, name: `${spec.name} (${level}) — ${LEVEL_HINTS[level]}`, reasoning: false }))
+    : [{ ...spec, baseId, id: baseId, name: `${spec.name} — Google picks the model, no thinking control` }])).map((spec) => ({
     id: spec.id,
     baseId: spec.baseId,
     name: spec.name,
