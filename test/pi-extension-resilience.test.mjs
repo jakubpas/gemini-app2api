@@ -65,6 +65,41 @@ test('single automatic recovery retries transport/tool_protocol once and refuses
   assert.deepEqual(toolRecovered.content.find((c) => c.type === 'toolCall')?.arguments, { key: 'ok' });
 });
 
+test('Pi retries verified provider soft errors up to the shared four-attempt cap', async () => {
+  const model = geminiModel('gemini-auto');
+  const context = { messages: [{ role: 'user', content: 'Create a presentation', timestamp: 1 }] };
+  let attempts = 0;
+  const handler = makeDirectProviderHandler(async (_sessionId, _body, onDelta) => {
+    attempts++;
+    if (attempts < 4) {
+      throw Object.assign(new Error('Native response failed verification'), {
+        code: 'NATIVE_SOFT_ERROR_RESPONSE',
+        status: 502,
+        nativeEvidence: {
+          phase: 'validate',
+          upstreamHttpStatus: 200,
+          grpcStatus: 0,
+          wireEnded: true,
+          modelCompleted: true,
+          observedMode: null,
+          nativeRefusalPresent: false,
+          outputFailureReason: 'generic_error_offer',
+          outputFailureSource: 'exact_text_signature',
+          outputToolCalls: 0,
+          nativeStructuredOutputPresent: false,
+        },
+      });
+    }
+    await onDelta({ content: 'Recovered presentation plan.', response: { id: 'resp_soft_ok', thinkingLevel: 2 } });
+    return { id: 'resp_soft_ok', thinkingLevel: 2 };
+  });
+
+  const result = await handler.streamSimple(model, context, { apiKey: 'fixture-token' }).result();
+  assert.equal(attempts, 4);
+  assert.equal(result.stopReason, 'stop');
+  assert.equal(result.content[0].text, 'Recovered presentation plan.');
+});
+
 test('formatFriendlyError surfaces ProtocolError codes and /login hint on auth errors', async () => {
   const model = geminiModel();
   const context = { messages: [{ role: 'user', content: 'Hi', timestamp: 1 }] };
