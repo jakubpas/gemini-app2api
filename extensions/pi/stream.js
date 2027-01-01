@@ -32,6 +32,7 @@ import {
   resolveBoundedCredentialSnapshot,
 } from './stream-credentials.js';
 import { createStreamBlockEmitter } from './stream-blocks.js';
+import { createPiErrorLogger } from './error-log.js';
 
 export { defaultCreateAssistantMessageEventStream };
 
@@ -112,6 +113,7 @@ export function createGeminiStreamHandler({
     throw new TypeError('createAssistantMessageEventStream is required');
   }
   const sharedBlobCache = createImageBlobCache();
+  const errorLogger = createPiErrorLogger({ env });
   let ownedContinuationCache = null;
   const tokenHmacSecret = createTokenHmacSecret();
   const seenAccountIds = new Set();
@@ -188,6 +190,9 @@ export function createGeminiStreamHandler({
 
   function executeStream(model, context, options = {}, { simple = false } = {}) {
     const stream = createAssistantMessageEventStream();
+    const streamStartedAt = Date.now();
+    const turnId = crypto.randomUUID();
+    const loggedErrors = new WeakSet();
 
     (async () => {
       const partial = {
@@ -206,6 +211,18 @@ export function createGeminiStreamHandler({
         },
         stopReason: 'pending',
         timestamp: Date.now(),
+      };
+      const logError = (error, details = {}) => {
+        if (error && typeof error === 'object') loggedErrors.add(error);
+        errorLogger.write({
+          error,
+          model: baseModelId(model?.id),
+          sessionId: options?.sessionId,
+          turnId,
+          responseId: partial.responseId,
+          durationMs: Math.max(0, Date.now() - streamStartedAt),
+          ...details,
+        });
       };
 
       let observedThinking = null;
@@ -532,6 +549,7 @@ export function createGeminiStreamHandler({
                 toolErrors: TOOL_ERRORS,
               })
             ) {
+              logError(turnError, { attempt: attempts + 1, salvaged: true });
               salvaged = true;
               break;
             }
@@ -550,6 +568,7 @@ export function createGeminiStreamHandler({
                     ? 2
                     : 1;
               if (ALLOWED_RECOVERY_KINDS.has(kind) && attempts < maxRetries) {
+                logError(turnError, { attempt: attempts + 1, retryScheduled: true });
                 attempts++;
                 recoveryCode = turnError.code;
                 recoveryReason = turnError.toolProtocolReason ?? turnError.nativeEvidence?.toolProtocolReason ?? null;
@@ -557,6 +576,7 @@ export function createGeminiStreamHandler({
                 continue;
               }
             }
+            logError(turnError, { attempt: attempts + 1 });
             throw turnError;
           }
         }
@@ -596,6 +616,9 @@ export function createGeminiStreamHandler({
           observedConversations.add(cleanTurnResult.continuationHandle.conversationId);
         }
       } catch (error) {
+        if (!error || typeof error !== 'object' || !loggedErrors.has(error)) {
+          logError(error, { attempt: 1 });
+        }
         blocks.endThinkingBlock({ flushPending: blocks.started });
         blocks.endTextBlock({ flushPending: blocks.started });
         const isAborted =

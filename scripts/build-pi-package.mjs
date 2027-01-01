@@ -28,6 +28,7 @@ export const ALLOWED_PI_RUNTIME_FILES = Object.freeze([
   'extensions/pi/stream-support.js',
   'extensions/pi/stream-credentials.js',
   'extensions/pi/stream-blocks.js',
+  'extensions/pi/error-log.js',
   'native-wire/consumer-tool-codec.mjs',
   'native-wire/oauth-loopback.mjs',
   'native-wire/protobuf.mjs',
