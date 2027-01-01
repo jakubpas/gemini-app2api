@@ -562,9 +562,9 @@ export function createGeminiStreamHandler({
             ) {
               const kind = automaticRecoveryKind(turnError, baseModelId(model.id), { allowAutoModel: true });
               const maxRetries =
-                kind === 'provider_soft_error'
+                kind === 'provider_soft_error' || kind === 'tool_protocol'
                   ? 3
-                  : kind === 'tool_protocol' || kind === 'structured_output'
+                  : kind === 'structured_output'
                     ? 2
                     : 1;
               if (ALLOWED_RECOVERY_KINDS.has(kind) && attempts < maxRetries) {

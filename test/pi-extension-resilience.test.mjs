@@ -231,7 +231,7 @@ test('pi-gemini-app suppresses hallucinated [Caller tool result] after streamed 
   assert.equal(textOut.includes('hallucinated'), false);
 });
 
-test('pi-gemini-app salvages valid Call #1 on Call #2 INVALID_TOOL_JSON and allows 2 uncommitted tool_protocol retries with targeted hints', async () => {
+test('pi-gemini-app salvages valid Call #1 on Call #2 INVALID_TOOL_JSON and allows 3 uncommitted tool_protocol retries with targeted hints', async () => {
   const model = geminiModel();
   const toolContext = {
     messages: [{ role: 'user', content: 'Look up sample', timestamp: 1 }],
@@ -261,14 +261,14 @@ test('pi-gemini-app salvages valid Call #1 on Call #2 INVALID_TOOL_JSON and allo
   const retryHandler = makeFramesHandler((_tok, opts) => {
     retryAttempts++;
     seenPrompts.push(opts.messages.map((m) => m.content).join('\n'));
-    const reply = retryAttempts < 3 ? badCall : validCall;
+    const reply = retryAttempts < 4 ? badCall : validCall;
     return makeTurn([
       { type: 'frame', bytes: buildNativeFrame(reply, { complete: true }) },
       { type: 'end', httpStatus: 200, grpcStatus: 0 },
     ]);
   });
   const recovered = await retryHandler.streamSimple(model, toolContext, { apiKey: 'fixture-token' }).result();
-  assert.equal(retryAttempts, 3);
+  assert.equal(retryAttempts, 4);
   assert.equal(recovered.stopReason, 'toolUse');
   assert.match(seenPrompts[1], /encode all newlines.*\\n/i);
   assert.deepEqual(recovered.content.find((b) => b.type === 'toolCall')?.arguments, { key: 'ok' });
