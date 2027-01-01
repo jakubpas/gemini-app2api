@@ -50,6 +50,10 @@ export function resolvePiStreamThoughts(env = process.env) {
   return parseOptInBooleanEnv(env?.GEMINI_PI_STREAM_THOUGHTS);
 }
 
+export function resolvePiBufferOutput(env = process.env) {
+  return parseOptInBooleanEnv(env?.GEMINI_PI_BUFFER_OUTPUT);
+}
+
 export function resolvePiPrefixCache(env = process.env) {
   return parseOptOutBooleanEnv(env?.GEMINI_PI_PREFIX_CACHE);
 }
@@ -214,6 +218,10 @@ export function createGeminiStreamHandler({
             : streamThoughts !== undefined
               ? Boolean(streamThoughts)
               : resolvePiStreamThoughts(env);
+      const bufferOutput =
+        options?.bufferOutput !== undefined
+          ? Boolean(options.bufferOutput)
+          : resolvePiBufferOutput(env);
 
       const isPrefixCacheEnabledNow = () => {
         if (options?.cacheRetention === 'none') return false;
@@ -449,7 +457,7 @@ export function createGeminiStreamHandler({
                         onDelta,
                         {
                           preNormalized: true,
-                          incrementalOutput: true,
+                          incrementalOutput: !bufferOutput,
                           includeThoughts,
                           deferToolCalls: true,
                           signal: options?.signal,
@@ -485,7 +493,7 @@ export function createGeminiStreamHandler({
               );
               try {
                 turnResult = await provider.runTurn(snapshot.accountId || 'pi-session', body, onDelta, {
-                  incrementalOutput: true,
+                  incrementalOutput: !bufferOutput,
                   includeThoughts,
                   deferToolCalls: true,
                   signal: options?.signal,

@@ -8,12 +8,35 @@ import {
   collectStream,
   geminiModel,
   installIsolatedPiHome,
+  isolatedPiEnv,
   makeDirectProviderHandler,
   makeFramesHandler,
   makeTurn,
 } from './helpers/pi-extension-helpers.mjs';
 
 installIsolatedPiHome();
+
+test('buffered output accepts a final same-id rewrite without exposing the draft', async () => {
+  const model = geminiModel('gemini-auto');
+  const context = { messages: [{ role: 'user', content: 'Implement it', timestamp: 1 }] };
+  const draft = 'Draft response that will be replaced. '.repeat(100);
+  const final = 'Final verified response.';
+  const handler = makeFramesHandler(
+    () => makeTurn([
+      { type: 'frame', bytes: buildNativeFrame(draft, { complete: false }) },
+      { type: 'frame', bytes: buildNativeFrame(final, { complete: true }) },
+      { type: 'end', httpStatus: 200, grpcStatus: 0 },
+    ]),
+    { env: isolatedPiEnv({ GEMINI_PI_BUFFER_OUTPUT: '1' }) },
+  );
+
+  const { finalMsg, text, events } = await collectStream(
+    handler.streamSimple(model, context, { apiKey: 'fixture-token' }),
+  );
+  assert.equal(finalMsg.stopReason, 'stop', finalMsg.errorMessage);
+  assert.equal(text, final);
+  assert.doesNotMatch(events.map((event) => JSON.stringify(event)).join('\n'), /Draft response/);
+});
 
 test('single automatic recovery retries transport/tool_protocol once and refuses retrying quota 429', async () => {
   const model = geminiModel();
