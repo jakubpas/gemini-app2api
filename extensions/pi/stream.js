@@ -59,6 +59,10 @@ export function resolvePiPrefixCache(env = process.env) {
   return parseOptOutBooleanEnv(env?.GEMINI_PI_PREFIX_CACHE);
 }
 
+export function resolvePiParallelTools(env = process.env) {
+  return parseOptOutBooleanEnv(env?.GEMINI_PI_PARALLEL_TOOLS);
+}
+
 export function resolveAutoDeleteConversations(env = process.env) {
   return parseOptInBooleanEnv(env?.GEMINI_AUTO_DELETE_CONVERSATIONS);
 }
@@ -288,6 +292,10 @@ export function createGeminiStreamHandler({
           getCurrentTools,
           toToolDeclaration,
           simple,
+          parallelToolCalls:
+            options?.parallelToolCalls !== undefined
+              ? Boolean(options.parallelToolCalls)
+              : resolvePiParallelTools(env),
         }));
         promptChars = promptPayloadChars(body);
         ({ imageCount } = measurePromptImagePayload(body));

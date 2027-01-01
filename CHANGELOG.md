@@ -2,6 +2,17 @@
 
 Release notes for Gemini App2API.
 
+## Extension Patches — 2027-01-01
+
+### Pi Sequential Tool Mode and Live Tool-Call Gauntlet
+
+- Added `GEMINI_PI_PARALLEL_TOOLS=0` so Pi launchers can request one tool call
+  per turn, preventing dependent calls such as `write` followed by `read` from
+  racing while preserving parallel calls by default for compatibility.
+- Added the explicit live `npm run test:pi-tools:live` gauntlet covering
+  `read`, `write`, `edit`, `bash`, difficult JSON escaping, expected command
+  failure recovery, artifact verification, and sanitized provider retry logs.
+
 ## Extension Patches — 2026-12-25
 
 ### OpenCode SSE Tool-Batch Atomicity (#81), UTF-8 CJK Usage Parity (#72), and Hard-Quota / Recovery HTTP Signaling (#74, #73) (`opencode-gemini-app@0.1.32`, `pi-gemini-app@0.1.39`)

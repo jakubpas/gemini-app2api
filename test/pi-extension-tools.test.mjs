@@ -44,8 +44,14 @@ test('transcript collapses multi-system messages, encodes/decodes nested IDs & M
     ],
   };
 
-  const { payload, codec } = await buildChatPayload(model, context, { reasoning: 'high' }, { ...systemHelpers, simple: true });
+  const { payload, codec } = await buildChatPayload(
+    model,
+    context,
+    { reasoning: 'high' },
+    { ...systemHelpers, simple: true, parallelToolCalls: false },
+  );
   assert.equal(payload.thinking_level, 2);
+  assert.equal(payload.parallel_tool_calls, false);
   assert.equal(payload.messages[0].role, 'system');
   assert.equal(payload.messages[0].content, 'Base instruction\n\nSecondary instruction');
   assert.equal(payload.messages[2].role, 'assistant');

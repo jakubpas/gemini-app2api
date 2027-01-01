@@ -39,8 +39,17 @@ Free: Auto (`gemini-auto`). Plus: adds Helium. Pro/Ultra: all listed, subject to
 - `/gemini-history [status]` — read-only check of Gemini History (`ON` / `OFF` / `Unknown`). Never modifies account settings.
 - `/gemini-thoughts [on|off|toggle|status]` — stream verified thoughts for this session. `GEMINI_PI_STREAM_THOUGHTS=1` enables it at startup. Streaming thoughts prevents automatic retries after output starts.
 - `GEMINI_PI_BUFFER_OUTPUT=1` — wait for Gemini's final verified snapshot before showing text or tool calls. This avoids failures when Gemini rewrites an already-streamed draft, at the cost of losing token-by-token output.
+- `GEMINI_PI_PARALLEL_TOOLS=0` — request at most one Pi tool call per model turn. This prevents dependent calls such as `write` followed by `read` from racing; parallel calls remain enabled by default for compatibility.
 - `GEMINI_PI_ERROR_LOG=/path/errors.jsonl` — append failed, retried, and salvaged provider attempts to a private sanitized log. Entries include Pi session/turn correlation, model, error code, timing, and bounded native evidence, but never prompts, replies, credentials, or account identity. The log rotates at 1 MiB and retains three older files.
 - `/gemini-clear-chats [--confirm]` — human-only command to preview and permanently delete ALL Gemini conversations on the signed-in Google account (clears Pi's local prefix cache first; never exposed as an LLM-callable tool).
 - `GEMINI_PI_PREFIX_CACHE=0` — disable stateless in-memory prefix caching (enabled by default; reuses exact text and tool prefixes in RAM for up to 60m idle / 3h max-age so multi-turn sessions send only the new delta and avoid creating a new Gemini history chat on every turn). Saves prompt bytes, not necessarily quota. Reports `cacheRead` without reducing `totalTokens`. `cacheRetention: "none"`, deltas containing media (which still seed), and structured output bypass it (`gemini-auto` uses temporary chat with `1014` continuation). Stale handles fall back before output.
 - `GEMINI_AUTO_DELETE_CONVERSATIONS=0` — disable automatic background deletion of retired prefix-cache threads and non-cached/failed/aborted Gemini conversations (enabled by default).
 - `GEMINI_APP_CHECK_UPDATES=1` — optionally check npm at session start and notify in the host UI. No automatic installation. For npm installs use `pi update npm:pi-gemini-app`.
+
+## Live local-tool gauntlet
+
+Run `npm run test:pi-tools:live` to exercise real Pi `read`, `write`, `edit`, and
+`bash` calls against isolated temporary fixtures. The explicit live test checks
+JSON escaping, one expected shell failure, recovery, artifact contents, provider
+retry logs, and the final response. Override models or repetitions after `--`,
+for example `-- --models gemini-auto,gemini-helium-high --runs 2`.

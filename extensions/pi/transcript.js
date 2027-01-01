@@ -345,6 +345,7 @@ export async function buildChatPayload(
     getCurrentTools = defaultGetCurrentTools,
     toToolDeclaration = defaultToToolDeclaration,
     simple = false,
+    parallelToolCalls = true,
   } = {},
 ) {
   if (typeof getCurrentSystemPrompt !== 'function' || typeof getCurrentTools !== 'function' || typeof toToolDeclaration !== 'function') {
@@ -572,6 +573,7 @@ export async function buildChatPayload(
       ? resolveThinkingLevel({ reasoning: variant.level }, { simple })
       : resolveThinkingLevel(options, { simple }),
     ...(tools.length > 0 ? { tools } : {}),
+    ...(tools.length > 0 && parallelToolCalls === false ? { parallel_tool_calls: false } : {}),
     ...(toolChoice !== undefined ? { tool_choice: toolChoice } : {}),
   };
 

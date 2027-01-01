@@ -132,6 +132,7 @@
     "test:prerelease": "node scripts/run-parallel.mjs --prerelease",
     "test:prerelease:nodocker": "node scripts/run-parallel.mjs --prerelease --no-docker",
     "test:live": "node scripts/live-acceptance.mjs",
+    "test:pi-tools:live": "node scripts/pi-tool-gauntlet-live.mjs --run",
     "probe:history-tempchat": "node scripts/probe-history-tempchat.mjs",
     "probe:account-models": "node scripts/probe-account-models.mjs",
     "probe:thinking-levels": "node scripts/probe-thinking-levels.mjs",
